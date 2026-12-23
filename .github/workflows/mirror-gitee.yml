@@ -21,4 +21,14 @@ jobs:
           GIT_TERMINAL_PROMPT: "0"
         run: |
           test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+          remote_url="https://gitee.com/star-spider-intelligence/HardwareServerContainer.git"
+          remote_sha=$(git ls-remote "$remote_url" refs/heads/main | awk '{print $1}')
+          if [ "$remote_sha" = "${GITHUB_SHA}" ]; then
+            echo "Gitee main is already at ${GITHUB_SHA}; skipping push."
+            exit 0
+          fi
+          if [ -z "${GITEE_TOKEN}" ]; then
+            echo "GITEE_TOKEN is required to push ${GITHUB_SHA} (Gitee is at ${remote_sha:-unknown})." >&2
+            exit 1
+          fi
           git push "https://oauth2:${GITEE_TOKEN}@gitee.com/star-spider-intelligence/HardwareServerContainer.git" HEAD:refs/heads/main

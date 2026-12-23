@@ -67,7 +67,11 @@ services:
 
   mqtt-broker:
     container_name: mqtt-broker
-    image: docker.chuxubank.top/library/eclipse-mosquitto
+    image: docker.chuxubank.top/library/eclipse-mosquitto:2.0
+    profiles:
+      - mqtt-io
+      - 2mqtt
+      - legacy-mqtt
     restart: unless-stopped
     volumes:
       - ./mqtt-broker/mosquitto.conf:/mosquitto/config/mosquitto.conf
