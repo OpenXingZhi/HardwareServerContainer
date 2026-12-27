@@ -90,13 +90,19 @@ https://help.mirrors.cernet.edu.cn/debian/
 
 ** Setup Device
 
-*** QR Scanner
+*** QR Scanner (USB only)
+
+Use these Vguang configuration codes only when the scanner stays on USB-HID
+(=/qr=). Do not scan them for RS232 deployments.
+
 1. Scan [[file:qr-scanner/QR_Code128-USB-Dev.png]]
 2. Scan [[file:qr-scanner/Reboot.png]]
 
 ** Check Device
-QR, HF, and UHF are opened by hardware-proxy. The kRPC routes are fixed:
-=/qr=, =/hf=, =/uhf=, and =/card=. Do not put those paths in the tablet config.
+QR, HF, and UHF are opened by hardware-proxy. HF, UHF, and ID card kRPC paths
+are fixed (=/hf=, =/uhf=, =/card=). The tablet always connects to =/qr=. Set
+=QR_TRANSPORT= on the Pi to select USB HID or RS232. Keep only =url= under
+=server.rpc= in the signed device file.
 
 #+begin_src sh
   lsusb
@@ -104,6 +110,51 @@ QR, HF, and UHF are opened by hardware-proxy. The kRPC routes are fixed:
 
 Defaults are QR =0525:A4AC= interface 1, HF =FFFE:0091= interface 0, and UHF =03EB:2421= interface 0.
 Override them with =QR_VID=, =QR_PID=, =QR_INTERFACE=, =HF_*=, and =UHF_*= on the hardware-proxy service.
+
+*** Serial QR (Vguang RS232)
+
+Use this path when =QR_TRANSPORT= is =SERIAL=. In VguangConfig select development mode and RS232 output, set the
+baud rate to match =QR_SERIAL_BAUD= (default =115200=, 8N1, no flow control), scan
+the RS232 configuration code for your wiring, then power-cycle the scanner. Do not
+use the USB setup codes above.
+
+=hardware-proxy= reads the port from the Pi host. =QR_TRANSPORT= defaults to =USB=.
+With =SERIAL=, an empty =QR_SERIAL_DEVICE= disables the QR serial backend (no
+fallback to USB). For serial, set transport and port in =.env= next to
+=compose.yaml=
+
+#+begin_example
+QR_TRANSPORT=SERIAL
+QR_SERIAL_DEVICE=/dev/ttyUSB0
+QR_SERIAL_BAUD=115200
+#+end_example
+
+Sites that still set =QR_SERIAL_BAUD= explicitly (for example an old =.env=) to
+=9600= must change it to =115200= when the Vguang scanner uses the factory RS232
+default, or keep =9600= only if the device was configured for that rate.
+
+The service is =privileged: true= and runs as root, so the same device path is
+usually visible inside the container without an extra bind mount. Confirm on the
+Pi before relying on it:
+
+#+begin_src sh
+ls -l /dev/ttyUSB0
+# .env with QR_TRANSPORT=SERIAL (see example above) or inline env:
+QR_TRANSPORT=SERIAL QR_SERIAL_DEVICE=/dev/ttyUSB0 docker compose up -d hardware-proxy
+docker compose exec hardware-proxy sh -lc 'test -e "$QR_SERIAL_DEVICE" && ls -l "$QR_SERIAL_DEVICE"'
+#+end_src
+
+If the device node is missing inside the container, add an explicit mapping on
+=hardware-proxy= (same host and container path):
+
+#+begin_example
+devices:
+  - /dev/ttyUSB0:/dev/ttyUSB0
+#+end_example
+
+The scanner must use Vguang development mode for framed 55 AA messages. Deploy a
+=hardware-proxy= image that exposes a single =/qr= route and honors =QR_TRANSPORT=
+before switching a site to RS232.
 
 [[file:mqtt-io/config.yml]] is the runtime file for the optional mqtt-io profile.
 It must keep =stream_modules: []=. An old copy will claim the same USB devices.
